@@ -1,0 +1,61 @@
+plugins {
+    id 'java-library'
+    id 'com.github.johnrengelman.shadow' version '7.1.2'
+}
+
+group = 'GT'
+version = '1.0-SNAPSHOT'
+
+def z3Dir = findProperty('z3Dir') ?: System.getenv('SPES_Z3_DIR') ?: '../SQLSolver/lib'
+def z3LibDir = file(z3Dir)
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    api 'org.apache.calcite:calcite-core:1.19.0'
+    implementation 'com.google.code.gson:gson:2.8.5'
+    implementation files(new File(z3LibDir, 'z3-4.13.0.jar'))
+    runtimeOnly 'org.slf4j:slf4j-nop:1.7.25'
+
+    testImplementation 'junit:junit:4.12'
+    testImplementation 'org.hamcrest:hamcrest:2.1'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+test {
+    useJUnit()
+    systemProperty 'java.library.path', z3LibDir.absolutePath
+    def currentLibraryPath = System.getenv('LD_LIBRARY_PATH')
+    environment 'LD_LIBRARY_PATH', currentLibraryPath
+            ? z3LibDir.absolutePath + File.pathSeparator + currentLibraryPath
+            : z3LibDir.absolutePath
+}
+
+jar {
+    enabled = false
+}
+
+shadowJar {
+    archiveClassifier.set('')
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    mergeServiceFiles()
+    zip64 true
+    exclude 'META-INF/*.RSA', 'META-INF/*.SF', 'META-INF/*.DSA'
+    manifest {
+        attributes 'Main-Class': 'spes.Entry'
+    }
+}
+
+assemble {
+    dependsOn shadowJar
+}
